@@ -13,6 +13,7 @@ npm install @matfire/facteur @aws-sdk/client-sesv2    # Amazon SES
 npm install @matfire/facteur nodemailer               # SMTP
 npm install @matfire/facteur postmark                 # Postmark
 npm install @matfire/facteur @bentonow/bento-node-sdk # Bento
+npm install @matfire/facteur @nightmail/sdk           # Nightmail
 ```
 
 The console driver, which prints emails instead of sending them, needs no SDK: `npm install @matfire/facteur` is enough.
