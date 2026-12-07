@@ -65,6 +65,7 @@
       "peerDependencies": {
         "@aws-sdk/client-sesv2": "^3.1175.0",
         "@bentonow/bento-node-sdk": "^2.0.0",
+        "@nightmail/sdk": "^0.6.1",
         "nodemailer": "^10.6.1",
         "postmark": "^5.1.1",
         "resend": "^6.39.0",
@@ -72,6 +73,7 @@
       "optionalPeers": [
         "@aws-sdk/client-sesv2",
         "@bentonow/bento-node-sdk",
+        "@nightmail/sdk",
         "nodemailer",
         "postmark",
         "resend",
