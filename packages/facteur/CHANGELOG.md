@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.4](https://github.com/matfire/facteur/compare/facteur-v0.1.3...facteur-v0.1.4) (2026-12-07)
+
+
+### Features
+
+* add Nightmail driver ([fff46c7](https://github.com/matfire/facteur/commit/fff46c760fe3154938f9bd67fb866cdc00c830d5))
+
 ## [0.1.3](https://github.com/matfire/facteur/compare/facteur-v0.1.2...facteur-v0.1.3) (2026-11-23)
 
 
