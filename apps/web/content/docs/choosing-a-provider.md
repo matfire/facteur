@@ -1,6 +1,6 @@
 ---
 title: Choosing a provider in code
-description: "Skip environment variables and choose the email provider in code by passing a Resend, SES, Postmark, Bento or nodemailer driver layer to Facteur."
+description: "Skip environment variables and choose the email provider in code by passing a Resend, SES, Postmark, Bento, Nightmail or nodemailer driver layer to Facteur."
 section: Guides
 order: 5
 ---
@@ -12,6 +12,7 @@ import { Redacted } from "effect";
 import { createMailer } from "@matfire/facteur";
 import * as Bento from "@matfire/facteur/drivers/bento";
 import * as ConsoleMailer from "@matfire/facteur/drivers/console";
+import * as Nightmail from "@matfire/facteur/drivers/nightmail";
 import * as Nodemailer from "@matfire/facteur/drivers/nodemailer";
 import * as Postmark from "@matfire/facteur/drivers/postmark";
 import * as Resend from "@matfire/facteur/drivers/resend";
@@ -28,5 +29,6 @@ createMailer(
     secretKey: Redacted.make(process.env.MY_BENTO_SECRET_KEY!),
   }),
 );
+createMailer(Nightmail.layer({ apiKey: Redacted.make(process.env.MY_NIGHTMAIL_KEY!) })); // baseUrl when self-hosting
 createMailer(ConsoleMailer.layer); // prints emails instead of sending them
 ```

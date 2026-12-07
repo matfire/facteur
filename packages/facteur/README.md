@@ -1,6 +1,6 @@
 # Facteur
 
-A configurable email provider. Pick Resend, Amazon SES, Postmark, Bento or SMTP (via nodemailer) with environment variables, and send email through the same client whichever one you use.
+A configurable email provider. Pick Resend, Amazon SES, Postmark, Bento, Nightmail or SMTP (via nodemailer) with environment variables, and send email through the same client whichever one you use.
 
 Built on [Effect](https://effect.website), with a Promise API for projects that don't use Effect.
 
@@ -21,6 +21,7 @@ npm install @matfire/facteur @aws-sdk/client-sesv2    # Amazon SES
 npm install @matfire/facteur nodemailer               # SMTP
 npm install @matfire/facteur postmark                 # Postmark
 npm install @matfire/facteur @bentonow/bento-node-sdk # Bento
+npm install @matfire/facteur @nightmail/sdk           # Nightmail
 ```
 
 Effect is installed with the library. Add `effect` to your own dependencies too if you import from it, for example to use the [Effect API](#with-effect), pass a `Redacted` key when [choosing the provider in code](#choose-the-provider-in-code), or write a [test fake](#test-your-app-without-sending-email):
@@ -66,6 +67,16 @@ Set `FACTEUR_PROVIDER` and that provider's variables.
 | `FACTEUR_BENTO_SECRET_KEY`      | yes      |
 
 Bento's email API is narrower than the others: an email must have exactly one `to` address and an `html` body, and no `cc`, `bcc` or `replyTo`. Other emails fail with a `MailerError` before anything is sent. `text` is not sent, `from` must be an author on your Bento account, and the HTML is rendered as a Liquid template. Emails are sent as transactional, so they reach recipients who unsubscribed from marketing. Bento returns no message id, so `id` is an empty string.
+
+### Nightmail
+
+| Variable                     | Required | Notes                                                                          |
+| ---------------------------- | -------- | ------------------------------------------------------------------------------ |
+| `FACTEUR_PROVIDER=NIGHTMAIL` | yes      |                                                                                |
+| `FACTEUR_NIGHTMAIL_KEY`      | yes      | A Nightmail API key (a Send-only key is enough)                                |
+| `FACTEUR_NIGHTMAIL_BASE_URL` | no       | Your installation's URL when self-hosting. Defaults to `https://nightmail.dev` |
+
+Emails are sent as transactional. `id` is the id of the queued email: Nightmail answers once the email is queued, not delivered.
 
 ### Console
 
@@ -177,6 +188,7 @@ import { Redacted } from "effect";
 import { createMailer } from "@matfire/facteur";
 import * as Bento from "@matfire/facteur/drivers/bento";
 import * as ConsoleMailer from "@matfire/facteur/drivers/console";
+import * as Nightmail from "@matfire/facteur/drivers/nightmail";
 import * as Nodemailer from "@matfire/facteur/drivers/nodemailer";
 import * as Postmark from "@matfire/facteur/drivers/postmark";
 import * as Resend from "@matfire/facteur/drivers/resend";
@@ -193,6 +205,7 @@ createMailer(
     secretKey: Redacted.make(process.env.MY_BENTO_SECRET_KEY!),
   }),
 );
+createMailer(Nightmail.layer({ apiKey: Redacted.make(process.env.MY_NIGHTMAIL_KEY!) })); // baseUrl when self-hosting
 createMailer(ConsoleMailer.layer); // prints emails instead of sending them
 ```
 
