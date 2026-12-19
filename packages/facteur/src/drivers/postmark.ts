@@ -2,6 +2,7 @@ import type { Redacted as RedactedValue } from "effect";
 import type { Message } from "postmark";
 import type { Email } from "../Mailer";
 import { Config, Effect, Layer, Redacted } from "effect";
+import { kindFromStatus } from "../internal/errors";
 import { importPeer } from "../internal/peer";
 import { validated } from "../internal/validated";
 import { Mailer, MailerError } from "../Mailer";
@@ -41,6 +42,8 @@ export const layer = (options: PostmarkOptions) =>
           catch: (cause) =>
             new MailerError({
               provider: PROVIDER,
+              // Postmark errors carry the HTTP status, 0 when there was no response.
+              kind: kindFromStatus((cause as { statusCode?: number } | null)?.statusCode),
               message: cause instanceof Error ? cause.message : "Request to Postmark failed",
               cause,
             }),

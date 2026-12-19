@@ -10,6 +10,7 @@ export default defineConfig({
     "drivers/bento": "src/drivers/bento.ts",
     "drivers/console": "src/drivers/console.ts",
     "drivers/nightmail": "src/drivers/nightmail.ts",
+    failover: "src/failover.ts",
   },
   dts: {
     generator: "tsgo",

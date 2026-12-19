@@ -5,7 +5,7 @@ section: Getting started
 order: 2
 ---
 
-Set `FACTEUR_PROVIDER` and that provider's variables.
+Set `FACTEUR_PROVIDER` and that provider's variables. To fall back to other providers when one fails, list them in order, separated by commas (`FACTEUR_PROVIDER=RESEND,NODEMAILER`), and set each one's variables: see [Failover](/docs/failover).
 
 ## Resend
 
@@ -70,4 +70,4 @@ Prints each email to the console instead of sending it, for local development. I
 | `FACTEUR_NODEMAILER_USER`     | no       | Needs `FACTEUR_NODEMAILER_PASS` too            |
 | `FACTEUR_NODEMAILER_PASS`     | no       |                                                |
 
-An unknown provider or a missing required variable fails when the mailer is built, before any email is sent.
+An unknown or duplicated provider or a missing required variable fails when the mailer is built, before any email is sent.

@@ -16,6 +16,7 @@ export const importPeer = <A>(provider: string, load: () => Promise<A>) =>
     catch: (cause) =>
       new MailerError({
         provider,
+        kind: "MissingDependency",
         message: `Could not load the ${provider} driver. Is its peer dependency installed?`,
         cause,
       }),

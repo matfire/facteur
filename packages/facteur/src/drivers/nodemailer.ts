@@ -1,5 +1,5 @@
 import type { SendMailOptions, TransportConfig } from "nodemailer";
-import type { Email } from "../Mailer";
+import type { Email, MailerErrorKind } from "../Mailer";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
 import { importPeer } from "../internal/peer";
 import { recipients } from "../internal/recipients";
@@ -7,6 +7,21 @@ import { validated } from "../internal/validated";
 import { Mailer, MailerError } from "../Mailer";
 
 const PROVIDER = "nodemailer";
+
+/**
+ * SMTP replies 4xx for temporary failures and 5xx for permanent ones
+ * (`responseCode`). Without a reply, nodemailer's `code` tells what went
+ * wrong: auth and message errors won't fix themselves, connection, socket,
+ * DNS, TLS and timeout errors may.
+ */
+const kindOf = (cause: unknown): MailerErrorKind => {
+  const { responseCode, code } = (cause ?? {}) as { responseCode?: number; code?: string };
+  if (typeof responseCode === "number")
+    return responseCode >= 400 && responseCode < 500 ? "Unavailable" : "Rejected";
+  return code === "EAUTH" || code === "EENVELOPE" || code === "EMESSAGE"
+    ? "Rejected"
+    : "Unavailable";
+};
 
 const toSendMailOptions = (email: Email): SendMailOptions => ({
   from: email.from,
@@ -40,6 +55,7 @@ export const layer = (transport: TransportConfig | string) =>
           catch: (cause) =>
             new MailerError({
               provider: PROVIDER,
+              kind: kindOf(cause),
               message: cause instanceof Error ? cause.message : "Sending with nodemailer failed",
               cause,
             }),

@@ -72,7 +72,7 @@ describe("ses driver", () => {
       Effect.runPromiseExit,
     );
 
-    expect(exit).toStrictEqual(Exit.succeed({ id: "msg_123" }));
+    expect(exit).toStrictEqual(Exit.succeed({ id: "msg_123", provider: "ses" }));
     const [request] = requests;
     expect(request?.method).toBe("POST");
     expect(request?.hostname).toBe("email.eu-west-1.amazonaws.com");
@@ -111,6 +111,7 @@ describe("ses driver", () => {
       error: {
         _tag: "MailerError",
         provider: "ses",
+        kind: "Rejected",
         message: "Email address is not verified.",
       },
     });
@@ -132,7 +133,7 @@ describe("ses driver", () => {
 
     const error = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
     expect(error).toMatchObject({
-      error: { _tag: "MailerError", provider: "ses" },
+      error: { _tag: "MailerError", provider: "ses", kind: "InvalidEmail" },
     });
     expect(requests).toHaveLength(0);
   });
@@ -165,7 +166,7 @@ describe("layerConfig with FACTEUR_PROVIDER=SES", () => {
 
     const error = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
     expect(error).toMatchObject({
-      error: { _tag: "MailerError", provider: "ses" },
+      error: { _tag: "MailerError", provider: "ses", kind: "Unavailable" },
     });
     expect(String((error as any)?.error?.message)).toMatch(/ECONNREFUSED|connect/i);
   });

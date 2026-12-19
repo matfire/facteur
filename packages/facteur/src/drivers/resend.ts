@@ -2,6 +2,7 @@ import type { Redacted as RedactedValue } from "effect";
 import type { CreateEmailOptions } from "resend";
 import type { Email } from "../Mailer";
 import { Config, Effect, Layer, Redacted } from "effect";
+import { kindFromStatus } from "../internal/errors";
 import { importPeer } from "../internal/peer";
 import { recipients } from "../internal/recipients";
 import { validated } from "../internal/validated";
@@ -42,6 +43,7 @@ export const layer = (options: ResendOptions) =>
           catch: (cause) =>
             new MailerError({
               provider: PROVIDER,
+              kind: "Unavailable",
               message: "Request to Resend failed",
               cause,
             }),
@@ -49,7 +51,11 @@ export const layer = (options: ResendOptions) =>
         if (error !== null)
           return yield* new MailerError({
             provider: PROVIDER,
-            message: error.message,
+            // Network failures come back as `application_error` with no status.
+            kind: kindFromStatus(error.statusCode),
+            // Non-2xx bodies are passed through as-is, so one from a gateway
+            // in front of Resend may have no `message`.
+            message: typeof error.message === "string" ? error.message : "Request to Resend failed",
             cause: error,
           });
 

@@ -1,5 +1,49 @@
-import { Config, Effect, Layer } from "effect";
+import type { Layer as LayerType } from "effect";
+import type { Mailer, MailerError } from "./Mailer";
+import { Config, Effect, Layer, Schema } from "effect";
+import * as Failover from "./failover";
 import { importPeer as loadDriver } from "./internal/peer";
+
+const Provider = Schema.Literals([
+  "RESEND",
+  "NODEMAILER",
+  "SES",
+  "POSTMARK",
+  "BENTO",
+  "NIGHTMAIL",
+  "CONSOLE",
+]);
+type Provider = typeof Provider.Type;
+
+const decodeProviders = Schema.decodeUnknownEffect(
+  Schema.Array(Provider).check(Schema.isMinLength(1), Schema.isUnique()),
+);
+
+/** `FACTEUR_PROVIDER`: one provider, or a comma-separated failover chain. */
+const providers = Config.Array(Schema.Trim, "FACTEUR_PROVIDER").pipe(
+  Config.mapEffect((names) =>
+    decodeProviders(names).pipe(Effect.mapError((error) => new Config.ConfigError(error))),
+  ),
+);
+
+const driverLayer = (provider: Provider) => {
+  switch (provider) {
+    case "RESEND":
+      return loadDriver("resend", () => import("./drivers/resend"));
+    case "NODEMAILER":
+      return loadDriver("nodemailer", () => import("./drivers/nodemailer"));
+    case "SES":
+      return loadDriver("ses", () => import("./drivers/ses"));
+    case "POSTMARK":
+      return loadDriver("postmark", () => import("./drivers/postmark"));
+    case "BENTO":
+      return loadDriver("bento", () => import("./drivers/bento"));
+    case "NIGHTMAIL":
+      return loadDriver("nightmail", () => import("./drivers/nightmail"));
+    case "CONSOLE":
+      return loadDriver("console", () => import("./drivers/console"));
+  }
+};
 
 /**
  * Builds the Mailer from the environment.
@@ -14,31 +58,22 @@ import { importPeer as loadDriver } from "./internal/peer";
  *   `FACTEUR_NIGHTMAIL_BASE_URL` when self-hosting) → Nightmail driver
  * - `FACTEUR_PROVIDER=CONSOLE` → prints emails to the console instead of sending them
  *
- * Drivers are imported on demand, so only the selected one's peer dependency
+ * A comma-separated list, e.g. `FACTEUR_PROVIDER=RESEND,NODEMAILER,POSTMARK`,
+ * sets up failover: each email is sent with the first provider that works (see
+ * `Failover.layer`). Every listed provider needs its variables set.
+ *
+ * Drivers are imported on demand, so only the selected ones' peer dependencies
  * (`resend`, `nodemailer`, `@aws-sdk/client-sesv2`, `postmark`,
- * `@bentonow/bento-node-sdk` or `@nightmail/sdk`) needs to be installed. The console driver needs none.
+ * `@bentonow/bento-node-sdk` or `@nightmail/sdk`) need to be installed. The console driver needs none.
  */
 export const layerConfig = Layer.unwrap(
   Effect.gen(function* () {
-    const provider = yield* Config.Literals(
-      ["RESEND", "NODEMAILER", "SES", "POSTMARK", "BENTO", "NIGHTMAIL", "CONSOLE"],
-      "FACTEUR_PROVIDER",
-    );
-    switch (provider) {
-      case "RESEND":
-        return (yield* loadDriver("resend", () => import("./drivers/resend"))).layerConfig;
-      case "NODEMAILER":
-        return (yield* loadDriver("nodemailer", () => import("./drivers/nodemailer"))).layerConfig;
-      case "SES":
-        return (yield* loadDriver("ses", () => import("./drivers/ses"))).layerConfig;
-      case "POSTMARK":
-        return (yield* loadDriver("postmark", () => import("./drivers/postmark"))).layerConfig;
-      case "BENTO":
-        return (yield* loadDriver("bento", () => import("./drivers/bento"))).layerConfig;
-      case "NIGHTMAIL":
-        return (yield* loadDriver("nightmail", () => import("./drivers/nightmail"))).layerConfig;
-      case "CONSOLE":
-        return (yield* loadDriver("console", () => import("./drivers/console"))).layerConfig;
+    const [first, ...rest] = yield* providers;
+    const layers: Array<LayerType.Layer<Mailer, Config.ConfigError | MailerError>> = [];
+    for (const provider of [first!, ...rest]) {
+      layers.push((yield* driverLayer(provider)).layerConfig);
     }
+    const [primary, ...fallbacks] = layers;
+    return fallbacks.length === 0 ? primary! : Failover.layer([primary!, ...fallbacks]);
   }),
 );

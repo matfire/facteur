@@ -26,6 +26,7 @@
     "./drivers/postmark": "./dist/drivers/postmark.mjs",
     "./drivers/resend": "./dist/drivers/resend.mjs",
     "./drivers/ses": "./dist/drivers/ses.mjs",
+    "./failover": "./dist/failover.mjs",
     "./package.json": "./package.json"
   },
   "publishConfig": {

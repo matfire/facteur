@@ -47,7 +47,7 @@ describe("layerConfig with FACTEUR_PROVIDER=NIGHTMAIL", () => {
 
     const exit = await sendWith(nightmailEnv);
 
-    expect(exit).toStrictEqual(Exit.succeed({ id: "nm_msg_123" }));
+    expect(exit).toStrictEqual(Exit.succeed({ id: "nm_msg_123", provider: "nightmail" }));
     expect(fetch).toHaveBeenCalledTimes(1);
     const request = fetch.mock.calls[0]![0];
     expect(request.url).toBe("https://nightmail.dev/v1/emails/send");
@@ -74,7 +74,7 @@ describe("layerConfig with FACTEUR_PROVIDER=NIGHTMAIL", () => {
       FACTEUR_NIGHTMAIL_BASE_URL: "https://mail.example.com",
     });
 
-    expect(exit).toStrictEqual(Exit.succeed({ id: "nm_msg_123" }));
+    expect(exit).toStrictEqual(Exit.succeed({ id: "nm_msg_123", provider: "nightmail" }));
     expect(fetch.mock.calls[0]![0].url).toBe("https://mail.example.com/v1/emails/send");
   });
 
@@ -83,7 +83,7 @@ describe("layerConfig with FACTEUR_PROVIDER=NIGHTMAIL", () => {
 
     const exit = await sendWith(nightmailEnv, { ...email, text: "" });
 
-    expect(exit).toStrictEqual(Exit.succeed({ id: "nm_msg_123" }));
+    expect(exit).toStrictEqual(Exit.succeed({ id: "nm_msg_123", provider: "nightmail" }));
     const body = await fetch.mock.calls[0]![0].json();
     expect(body.html).toBe(email.html);
     expect(body).not.toHaveProperty("text");
@@ -125,6 +125,7 @@ describe("layerConfig with FACTEUR_PROVIDER=NIGHTMAIL", () => {
       error: {
         _tag: "MailerError",
         provider: "nightmail",
+        kind: "Rejected",
         message: "DOMAIN_NOT_VERIFIED: The sender domain is not verified.",
         cause: body,
       },
@@ -141,6 +142,7 @@ describe("layerConfig with FACTEUR_PROVIDER=NIGHTMAIL", () => {
       error: {
         _tag: "MailerError",
         provider: "nightmail",
+        kind: "Unavailable",
         message: "Request to Nightmail failed",
       },
     });

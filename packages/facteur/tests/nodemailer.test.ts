@@ -46,7 +46,7 @@ describe("nodemailer driver", () => {
 
     const error = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
     expect(error).toMatchObject({
-      error: { _tag: "MailerError", provider: "nodemailer" },
+      error: { _tag: "MailerError", provider: "nodemailer", kind: "Unavailable" },
     });
   });
 });

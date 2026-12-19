@@ -2,7 +2,7 @@
 title: Testing
 description: "Test code that sends email without sending any: swap in a fake Mailer layer for createMailer or Effect.provide."
 section: Guides
-order: 6
+order: 7
 ---
 
 `Mailer` is a regular Effect service, so tests can swap in a fake. `sendWelcome` below is the function from [With Effect](/docs/effect).
@@ -18,7 +18,7 @@ const MailerTest = Layer.succeed(
     send: (email) =>
       Effect.sync(() => {
         sent.push(email);
-        return { id: "test" };
+        return { id: "test", provider: "test" };
       }),
   }),
 );

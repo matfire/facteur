@@ -2,6 +2,7 @@ import type { SendEmailInput } from "@nightmail/sdk";
 import type { Redacted as RedactedValue } from "effect";
 import type { Email } from "../Mailer";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
+import { kindFromStatus } from "../internal/errors";
 import { importPeer } from "../internal/peer";
 import { recipientList, recipients } from "../internal/recipients";
 import { validated } from "../internal/validated";
@@ -54,11 +55,12 @@ export const layer = (options: NightmailOptions) =>
       });
 
       const send = Effect.fn("facteur/nightmail.send")(function* (email: Email) {
-        const { data, error } = yield* Effect.tryPromise({
+        const { data, error, response } = yield* Effect.tryPromise({
           try: (signal) => sendEmail({ client, body: toSendEmailInput(email), signal }),
           catch: (cause) =>
             new MailerError({
               provider: PROVIDER,
+              kind: "Unavailable",
               message: "Request to Nightmail failed",
               cause,
             }),
@@ -67,6 +69,8 @@ export const layer = (options: NightmailOptions) =>
         if (data === undefined)
           return yield* new MailerError({
             provider: PROVIDER,
+            // `response` is undefined when the request never got an answer.
+            kind: kindFromStatus(response?.status),
             message: errorMessage(error),
             cause: error,
           });
@@ -74,6 +78,7 @@ export const layer = (options: NightmailOptions) =>
         if (typeof data?.id !== "string" || data.id === "")
           return yield* new MailerError({
             provider: PROVIDER,
+            kind: "Unavailable",
             message: "Nightmail did not return an email id",
             cause: data,
           });

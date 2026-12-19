@@ -1,6 +1,7 @@
 import type { Redacted as RedactedValue } from "effect";
-import type { Email } from "../Mailer";
+import type { Email, MailerErrorKind } from "../Mailer";
 import { Config, Effect, Layer, Redacted } from "effect";
+import { kindFromStatus } from "../internal/errors";
 import { importPeer } from "../internal/peer";
 import { recipientList } from "../internal/recipients";
 import { validated } from "../internal/validated";
@@ -20,6 +21,20 @@ const unsupported = (email: Email): string | undefined => {
     return "Bento does not support cc, bcc or replyTo";
   if (email.html === undefined) return "Bento needs an `html` body";
   return undefined;
+};
+
+/**
+ * The Bento SDK throws `NotAuthorizedError` (401), `RateLimitedError` (429),
+ * `AuthorNotAuthorizedError` and `RequestTimeoutError` by name, and a plain
+ * `Error("[status] - ...")` for other HTTP errors. Anything else (a fetch
+ * `TypeError`) never reached Bento.
+ */
+const kindOf = (cause: unknown): MailerErrorKind => {
+  if (!(cause instanceof Error)) return "Unavailable";
+  if (cause.name === "NotAuthorizedError" || cause.name === "AuthorNotAuthorizedError")
+    return "Rejected";
+  const status = /^\[(\d{3})\]/.exec(cause.message)?.[1];
+  return status === undefined ? "Unavailable" : kindFromStatus(Number(status));
 };
 
 export interface BentoOptions {
@@ -53,7 +68,11 @@ export const layer = (options: BentoOptions) =>
       const send = Effect.fn("facteur/bento.send")(function* (email: Email) {
         const reason = unsupported(email);
         if (reason !== undefined)
-          return yield* new MailerError({ provider: PROVIDER, message: reason });
+          return yield* new MailerError({
+            provider: PROVIDER,
+            kind: "Unsupported",
+            message: reason,
+          });
 
         const accepted = yield* Effect.tryPromise({
           try: () =>
@@ -71,6 +90,7 @@ export const layer = (options: BentoOptions) =>
           catch: (cause) =>
             new MailerError({
               provider: PROVIDER,
+              kind: kindOf(cause),
               message: cause instanceof Error ? cause.message : "Request to Bento failed",
               cause,
             }),
@@ -78,6 +98,7 @@ export const layer = (options: BentoOptions) =>
         if (accepted !== 1)
           return yield* new MailerError({
             provider: PROVIDER,
+            kind: "Rejected",
             message: "Bento did not accept the email",
           });
 

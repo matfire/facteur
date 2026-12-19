@@ -51,7 +51,7 @@ describe("layerConfig with FACTEUR_PROVIDER=BENTO", () => {
 
     const exit = await sendWith(bentoEnv);
 
-    expect(exit).toStrictEqual(Exit.succeed({ id: "" }));
+    expect(exit).toStrictEqual(Exit.succeed({ id: "", provider: "bento" }));
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0]!;
     expect(url).toBe("https://app.bentonow.com/api/v1/batch/emails");
@@ -84,6 +84,7 @@ describe("layerConfig with FACTEUR_PROVIDER=BENTO", () => {
       error: {
         _tag: "MailerError",
         provider: "bento",
+        kind: "Rejected",
         message: "Author not authorized to send on this account",
       },
     });
@@ -110,7 +111,9 @@ describe("layerConfig with FACTEUR_PROVIDER=BENTO", () => {
 
     const exit = await sendWith(bentoEnv, message);
 
-    expect(failure(exit)).toMatchObject({ error: { _tag: "MailerError", provider: "bento" } });
+    expect(failure(exit)).toMatchObject({
+      error: { _tag: "MailerError", provider: "bento", kind: "Unsupported" },
+    });
     expect(fetch).not.toHaveBeenCalled();
   });
 
