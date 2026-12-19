@@ -27,7 +27,7 @@ const { id } = await mailer.sendEmail({
 await mailer.dispose();
 ```
 
-The provider is built from the environment on the first `sendEmail` call. `sendEmail` rejects with a `MailerError` if sending fails, or with a config error if the environment is incomplete.
+The provider is built from the environment on the first `sendEmail` call. `sendEmail` resolves with the provider's message `id` and the `provider` that sent it (useful with [failover](/docs/failover)). It rejects with a `MailerError` if sending fails, or with a config error if the environment is incomplete.
 
 ## Automatic cleanup with `await using`
 

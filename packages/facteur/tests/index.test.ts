@@ -41,7 +41,7 @@ describe("layerConfig with FACTEUR_PROVIDER=RESEND", () => {
 
     const exit = await sendWith(resendEnv);
 
-    expect(exit).toStrictEqual(Exit.succeed({ id: "email_123" }));
+    expect(exit).toStrictEqual(Exit.succeed({ id: "email_123", provider: "resend" }));
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0]!;
     expect(url).toBe("https://api.resend.com/emails");
@@ -97,6 +97,7 @@ describe("layerConfig with FACTEUR_PROVIDER=RESEND", () => {
       error: {
         _tag: "MailerError",
         provider: "resend",
+        kind: "Rejected",
         message: "Invalid `from` field.",
       },
     });
@@ -113,7 +114,7 @@ describe("layerConfig with FACTEUR_PROVIDER=RESEND", () => {
 
     const error = Exit.isFailure(exit) ? exit.cause.reasons[0] : undefined;
     expect(error).toMatchObject({
-      error: { _tag: "MailerError", provider: "resend" },
+      error: { _tag: "MailerError", provider: "resend", kind: "InvalidEmail" },
     });
     expect(fetch).not.toHaveBeenCalled();
   });

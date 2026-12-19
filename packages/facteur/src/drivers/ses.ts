@@ -1,12 +1,22 @@
 import type { SendEmailCommandInput, SESv2ClientConfig } from "@aws-sdk/client-sesv2";
-import type { Email } from "../Mailer";
+import type { Email, MailerErrorKind } from "../Mailer";
 import { Config, Effect, Layer, Option, Redacted } from "effect";
+import { kindFromStatus } from "../internal/errors";
 import { importPeer } from "../internal/peer";
 import { recipientList } from "../internal/recipients";
 import { validated } from "../internal/validated";
 import { Mailer, MailerError } from "../Mailer";
 
 const PROVIDER = "ses";
+
+/**
+ * AWS service errors carry the HTTP status in `$metadata`; errors without one
+ * (DNS, connection, aborted) never reached SES.
+ */
+const kindOf = (cause: unknown): MailerErrorKind =>
+  kindFromStatus(
+    (cause as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata?.httpStatusCode,
+  );
 
 const toSendEmailInput = (email: Email): SendEmailCommandInput => {
   return {
@@ -56,6 +66,7 @@ export const layer = (config: SESv2ClientConfig = {}) =>
           catch: (cause) =>
             new MailerError({
               provider: PROVIDER,
+              kind: kindOf(cause),
               message: cause instanceof Error ? cause.message : "Request to SES failed",
               cause,
             }),
@@ -63,6 +74,7 @@ export const layer = (config: SESv2ClientConfig = {}) =>
         if (output.MessageId === undefined)
           return yield* new MailerError({
             provider: PROVIDER,
+            kind: "Unavailable",
             message: "SES did not return a MessageId",
           });
 

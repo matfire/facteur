@@ -25,6 +25,7 @@ test("a driver module loads without its peer, and fails only when its layer is b
   expect(Exit.isFailure(exit) && Cause.squash(exit.cause)).toStrictEqual(
     new MailerError({
       provider: "resend",
+      kind: "MissingDependency",
       message: "Could not load the resend driver. Is its peer dependency installed?",
     }),
   );

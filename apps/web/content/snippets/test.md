@@ -6,7 +6,7 @@ const MailerTest = Layer.succeed(
     send: (email) =>
       Effect.sync(() => {
         sent.push(email);
-        return { id: "test" };
+        return { id: "test", provider: "test" };
       }),
   }),
 );

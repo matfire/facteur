@@ -24,6 +24,7 @@ describe("createMailer", () => {
     const sent = await mailer.sendEmail(email);
 
     expect(sent.id).toMatch(/^<.+@.+>$/);
+    expect(sent.provider).toBe("nodemailer");
   });
 
   test("rejects with a MailerError when sending fails", async () => {
@@ -38,6 +39,7 @@ describe("createMailer", () => {
     expect(error).toMatchObject({
       _tag: "MailerError",
       provider: "nodemailer",
+      kind: "Unavailable",
     });
   });
 
@@ -55,7 +57,7 @@ describe("createMailer", () => {
     const tracked = Layer.effect(
       Mailer,
       Effect.acquireRelease(
-        Effect.succeed(Mailer.of({ send: () => Effect.succeed({ id: "test" }) })),
+        Effect.succeed(Mailer.of({ send: () => Effect.succeed({ id: "test", provider: "test" }) })),
         () =>
           Effect.sync(() => {
             released = true;
@@ -65,7 +67,7 @@ describe("createMailer", () => {
 
     {
       await using mailer = createMailer(tracked);
-      expect(await mailer.sendEmail(email)).toStrictEqual({ id: "test" });
+      expect(await mailer.sendEmail(email)).toStrictEqual({ id: "test", provider: "test" });
       expect(released).toBe(false);
     }
 

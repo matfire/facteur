@@ -9,6 +9,7 @@ Built on [Effect](https://effect.website), with a Promise API for projects that 
 - define config through environment variables (config file support is planned)
 - drivers are tree-shakeable, and each provider's SDK is an optional peer dependency
 - import the same client
+- fail over to another provider when one fails (`FACTEUR_PROVIDER=RESEND,NODEMAILER`)
 - send email
 
 ## Install
@@ -32,7 +33,7 @@ npm install effect
 
 ## Configure
 
-Set `FACTEUR_PROVIDER` and that provider's variables.
+Set `FACTEUR_PROVIDER` and that provider's variables. To fall back to other providers when one fails, list them in order, separated by commas: see [Failover](#failover).
 
 ### Resend
 
@@ -97,7 +98,7 @@ Prints each email to the console instead of sending it, for local development. I
 | `FACTEUR_NODEMAILER_USER`     | no       | Needs `FACTEUR_NODEMAILER_PASS` too            |
 | `FACTEUR_NODEMAILER_PASS`     | no       |                                                |
 
-An unknown provider or a missing required variable fails when the mailer is built, before any email is sent.
+An unknown or duplicated provider or a missing required variable fails when the mailer is built, before any email is sent.
 
 ## Send email
 
@@ -123,7 +124,7 @@ const { id } = await mailer.sendEmail({
 await mailer.dispose();
 ```
 
-The provider is built from the environment on the first `sendEmail` call. `sendEmail` rejects with a `MailerError` if sending fails, or with a config error if the environment is incomplete.
+The provider is built from the environment on the first `sendEmail` call. `sendEmail` resolves with the provider's message `id` and the `provider` that sent it (useful with [failover](#failover)). It rejects with a `MailerError` if sending fails, or with a config error if the environment is incomplete.
 
 #### Automatic cleanup with `await using`
 
@@ -171,7 +172,17 @@ const sendWelcome = Effect.fn("sendWelcome")(function* (to: string) {
 sendWelcome("someone@example.com").pipe(Effect.provide(layerConfig), Effect.runPromise);
 ```
 
-`send` fails with a `MailerError`, which carries `provider`, `message` and the original `cause`:
+`send` fails with a `MailerError`, which carries `provider`, `kind`, `message` and the original `cause`. `kind` says why it failed:
+
+| `kind`              | Meaning                                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `InvalidEmail`      | The email doesn't match the `Email` schema (e.g. no `html` or `text`). No provider would accept it.                               |
+| `Unsupported`       | This provider can't send this email as asked, e.g. Bento with several recipients.                                                 |
+| `Rejected`          | The provider refused it: a bad API key, an unverified sender, an invalid recipient. Retrying won't help until something is fixed. |
+| `Unavailable`       | The provider couldn't be reached, timed out, rate limited the request or had a server error. Retrying later may work.             |
+| `MissingDependency` | The driver's SDK isn't installed. Raised when the mailer is built, not when sending.                                              |
+
+Handle it by its tag:
 
 ```ts
 mailer
@@ -209,6 +220,52 @@ createMailer(Nightmail.layer({ apiKey: Redacted.make(process.env.MY_NIGHTMAIL_KE
 createMailer(ConsoleMailer.layer); // prints emails instead of sending them
 ```
 
+## Failover
+
+List several providers in `FACTEUR_PROVIDER`, separated by commas, and set each one's variables. Each email is sent with the first provider; if it fails, the next one is tried, and so on.
+
+```bash
+FACTEUR_PROVIDER=RESEND,NODEMAILER,POSTMARK
+FACTEUR_RESEND_KEY=re_...
+FACTEUR_NODEMAILER_HOST=smtp.example.com
+FACTEUR_POSTMARK_TOKEN=...
+```
+
+In code, pass the driver layers to `Failover.layer` in the order to try them:
+
+```ts
+import { Redacted } from "effect";
+import { createMailer } from "@matfire/facteur";
+import * as Failover from "@matfire/facteur/failover";
+import * as Nodemailer from "@matfire/facteur/drivers/nodemailer";
+import * as Postmark from "@matfire/facteur/drivers/postmark";
+import * as Resend from "@matfire/facteur/drivers/resend";
+
+const mailer = createMailer(
+  Failover.layer([
+    Resend.layer({ apiKey: Redacted.make(process.env.MY_RESEND_KEY!) }),
+    Nodemailer.layer("smtps://user:pass@host"),
+    Postmark.layer({ serverToken: Redacted.make(process.env.MY_POSTMARK_TOKEN!) }),
+  ]),
+);
+
+const { id, provider } = await mailer.sendEmail(email); // provider: the one that sent it
+```
+
+How it behaves:
+
+- **Every provider is built before the first email is sent.** A missing variable or SDK for any provider in the list fails when the mailer is built (on the first `sendEmail` with `createMailer`, or when you provide the layer with Effect), not only once a fallback is needed. Install the SDK of every provider you list.
+- **Invalid emails are not retried.** An email that fails validation (`kind: "InvalidEmail"`) would fail with every provider, so it fails right away. Every other error moves on to the next provider, including `Rejected`: an unverified domain on one provider may be fine on another.
+- **When every provider fails**, the `MailerError` has `provider: "failover"`, a message listing each attempt, and the individual errors in `cause`. Its `kind` is `Unavailable` if any attempt was, since retrying later may work, and otherwise the last attempt's kind.
+- **Each failed attempt is logged** as a warning through Effect's logger, with the provider and `kind`. The message is left out of the log, since provider replies can include recipient addresses; it is in the returned error if every provider fails.
+
+Things to know:
+
+- **An email can arrive twice.** A provider that times out may still have sent the email, and the next provider then sends it again.
+- **Your `from` address must be verified with every provider** in the list, or the fallbacks will reject it.
+- **Each provider is tried once.** To retry before moving on, wrap a driver's `send` with Effect's `retry`, or retry the whole chain.
+- Each provider can appear only once in `FACTEUR_PROVIDER`. A single provider works as before, with no failover.
+
 ## Test your app without sending email
 
 `Mailer` is a regular Effect service, so tests can swap in a fake:
@@ -224,7 +281,7 @@ const MailerTest = Layer.succeed(
     send: (email) =>
       Effect.sync(() => {
         sent.push(email);
-        return { id: "test" };
+        return { id: "test", provider: "test" };
       }),
   }),
 );

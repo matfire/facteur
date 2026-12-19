@@ -53,7 +53,7 @@ describe("layerConfig with FACTEUR_PROVIDER=POSTMARK", () => {
 
     const exit = await sendWith(postmarkEnv);
 
-    expect(exit).toStrictEqual(Exit.succeed({ id: "pm_msg_123" }));
+    expect(exit).toStrictEqual(Exit.succeed({ id: "pm_msg_123", provider: "postmark" }));
     expect(fetch).toHaveBeenCalledTimes(1);
     const [url, init] = fetch.mock.calls[0]!;
     expect(String(url)).toBe("https://api.postmarkapp.com/email");
@@ -85,6 +85,7 @@ describe("layerConfig with FACTEUR_PROVIDER=POSTMARK", () => {
       error: {
         _tag: "MailerError",
         provider: "postmark",
+        kind: "Rejected",
         message: "Invalid 'From' address: 'nope'.",
       },
     });
