@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/matfire/facteur/compare/facteur-v0.1.4...facteur-v0.2.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* MailerError requires `kind` when constructed and SentEmail requires `provider`, so custom Mailer fakes returning `{ id }` must also return `provider`.
+
+### Features
+
+* fail over to the next email provider when one fails ([f942fe8](https://github.com/matfire/facteur/commit/f942fe83079d78d441ee71df45b3bef46b8f323a))
+
 ## [0.1.4](https://github.com/matfire/facteur/compare/facteur-v0.1.3...facteur-v0.1.4) (2026-12-07)
 
 
